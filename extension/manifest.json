@@ -22,7 +22,7 @@
         "https://chatgpt.com/*"
       ],
       "js": [
-        "config.js",
+        "capture-controller.js",
         "content-chatgpt.js"
       ],
       "run_at": "document_idle"
@@ -32,7 +32,7 @@
         "https://claude.ai/*"
       ],
       "js": [
-        "config.js",
+        "capture-controller.js",
         "content-claude.js"
       ],
       "run_at": "document_idle"
@@ -42,10 +42,14 @@
         "https://gemini.google.com/*"
       ],
       "js": [
-        "config.js",
+        "capture-controller.js",
         "content-gemini.js"
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Niroga capture controls"
+  }
 }

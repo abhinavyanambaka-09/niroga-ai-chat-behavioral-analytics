@@ -1,24 +1,6 @@
-// Chat DOM Observer — content script for Claude (claude.ai)
-// Detects SPA navigation to track multiple conversations independently
-// Debounced capture matching ChatGPT pattern
-
+// Niroga capture adapter for Claude. Selectors are best-effort and can drift.
 (function() {
   'use strict';
-
-  let messageBuffer = [];
-  let conversationId = 'claude-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-  let sendTimer = null;
-  let isPaused = false;
-  let currentUrl = window.location.href;
-
-  chrome.runtime.sendMessage({ action: 'CHECK_PAUSED' }, (resp) => {
-    isPaused = resp?.paused || false;
-  });
-
-  chrome.storage.onChanged.addListener((changes) => {
-    if (changes.observer_paused) isPaused = changes.observer_paused.newValue;
-  });
-
   function extractMessages() {
     const messages = [];
 
@@ -89,69 +71,6 @@
     return messages;
   }
 
-  function sendToBackground() {
-    if (isPaused || messageBuffer.length === 0) return;
-    const userMsgCount = messageBuffer.filter(m => m.role === 'user').length;
-    console.log('[Observer] Claude: Sending', messageBuffer.length, 'messages (user msgs:', userMsgCount, ')');
-    chrome.runtime.sendMessage({
-      action: 'CAPTURE_MESSAGES',
-      payload: {
-        platform: 'Claude',
-        conversation_id: conversationId,
-        title: document.title || 'Claude Conversation',
-        messages: messageBuffer.slice(-20)
-      }
-    }, (response) => {
-      console.log('[Observer] Claude capture response:', response?.success, 'listening:', response?.listening);
-    });
-  }
 
-  function resetForNewConversation() {
-    clearTimeout(sendTimer);
-    sendToBackground();
-    messageBuffer = [];
-    conversationId = 'claude-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    console.log('Observer: New Claude conversation detected, ID:', conversationId);
-  }
-
-  // --- SPA Navigation Detection ---
-  setInterval(() => {
-    const newUrl = window.location.href;
-    if (newUrl !== currentUrl) {
-      currentUrl = newUrl;
-      resetForNewConversation();
-    }
-  }, 1500);
-
-  window.addEventListener('popstate', () => {
-    setTimeout(() => {
-      if (window.location.href !== currentUrl) {
-        currentUrl = window.location.href;
-        resetForNewConversation();
-      }
-    }, 100);
-  });
-
-  const observer = new MutationObserver(() => {
-    if (isPaused) return;
-    const newMessages = extractMessages();
-    if (newMessages.length > messageBuffer.length) {
-      messageBuffer = newMessages;
-      const userMsgCount = messageBuffer.filter(m => m.role === 'user').length;
-      clearTimeout(sendTimer);
-      if (userMsgCount >= 2) {
-        // Send after 2s debounce when 2+ user messages (triggers analysis)
-        sendTimer = setTimeout(sendToBackground, 2000);
-      } else if (userMsgCount === 1) {
-        // Send after 5s for first message (listening state)
-        sendTimer = setTimeout(sendToBackground, 5000);
-      }
-      console.log('[Observer] Claude messages:', messageBuffer.length, 'user:', userMsgCount);
-    }
-  });
-
-  const targetNode = document.querySelector('main') || document.body;
-  observer.observe(targetNode, { childList: true, subtree: true });
-  window.addEventListener('beforeunload', sendToBackground);
-  console.log('Observer: Claude monitoring active (SPA-aware, debounced capture)');
+  NirogaCapture.start({ platform: 'Claude', extractMessages });
 })();
